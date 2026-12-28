@@ -24,6 +24,9 @@ def main():
     modeling.add_argument("--min-assets", type=int, default=5)
     modeling.add_argument("--params", type=Path, help="Optional JSON model parameter overrides")
     commands.add_parser("models", help="List available models and implementations")
+    dashboard = commands.add_parser("dashboard", help="Start the localhost-only research dashboard")
+    dashboard.add_argument("--run-root", type=Path, default=Path("runs"), help="Folder containing completed study/model runs")
+    dashboard.add_argument("--port", type=int, default=8766)
     args = parser.parse_args()
     if args.command == "mine":
         result = run(load_config(args.config), args.output)
@@ -37,6 +40,9 @@ def main():
         result = run_models(args.study, args.output, names, args.seed, args.threads, args.min_assets, overrides)
         print(json.dumps({"run_id":result["run_id"],"models":result["model_count"],
                           "features":result["feature_count"],"output":str(args.output)},indent=2))
+    elif args.command == "dashboard":
+        from .dashboard.app import serve
+        serve(args.run_root, args.port)
     elif args.command == "models":
         from .models import MODEL_SPECS
         print(json.dumps([spec.__dict__ for spec in MODEL_SPECS],indent=2))

@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import tempfile
 import time
+import sys
 
 import joblib
 import numpy as np
@@ -84,7 +85,8 @@ def run_models(study, output, names=DEFAULT_MODELS, seed=42, threads=1, min_asse
         models_dir.mkdir()
         all_scores, daily_rows, metrics, importances, model_parameters, durations, curves = {}, [], [], [], {}, {}, {}
         boosting_rounds = {}
-        for name in names:
+        for index, name in enumerate(names, 1):
+            print(f"[model] {index}/{len(names)} Training and evaluating {name}", file=sys.stderr, flush=True)
             model, params = make_model(name, seed, threads, overrides.get(name))
             model_parameters[name] = params
             started = time.perf_counter()

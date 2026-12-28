@@ -114,3 +114,30 @@ and [example configuration](configs/fundamental.example.json). No financial data
 4. Validate multi-factor models against fresh data, equal-weight baselines and walk-forward evaluation; hand versioned predictions to Quant_Strategy for portfolio and transaction-cost-aware backtests.
 
 This is research software, not financial advice.
+
+## 本地研究控制台 / Dashboard (Linux)
+
+```bash
+pip install -e ".[dev]"
+quant-factor dashboard --run-root ./runs --port 8766
+```
+
+Open **http://127.0.0.1:8766** locally (or forward the loopback port over an
+existing trusted SSH tunnel). The Chinese dark-theme console follows Quant_Data:
+research overview, factor mining, multi-factor training, CSV metrics/report
+preview (including IC/RankIC and feature importance), version metadata, and
+persistent job logs. The default output root is `./runs`; choose a different
+run-root if existing factor and model runs live as direct children of that
+folder. For a fresh run, enter the absolute Qlib provider path from Quant_Data
+and data version/segments, or import an expanded JSON config in the browser.
+A frozen factor run with selected factors can be passed to model training.
+
+The HTTP server listens only on IPv4 loopback, validates the local host and
+same-origin writes, queues one isolated research process at a time, and never
+loads saved model pickle files or serves arbitrary local files. Study and model
+artifacts stay under the selected run-root. A successful job outputs the path
+to its versioned artifacts; the complete model-run folder (including its checksummed artifacts and
+`manifest.json`) can be used directly by Quant_strategy. Keep the server
+private; it is not an authenticated internet service. Stop with Ctrl+C;
+interrupted jobs are recorded and not silently re-run. MLflow telemetry is
+disabled. No desktop shortcut is installed.

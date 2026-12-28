@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import tempfile
+import sys
 import pandas as pd
 from .catalog import build_catalog
 from .evaluate import daily_metrics, summarize, eligible_dates, select_factors
@@ -19,6 +20,7 @@ def run(config, output: Path):
         raise FileExistsError(f"Refusing to overwrite run: {output}")
     requested = build_catalog(config.alpha158, config.windows, config.fundamental_fields)
     factors, excluded = resolve_catalog(config.provider_uri, requested)
+    print(f'[mine] Loading {len(factors)} supported factors', file=sys.stderr, flush=True)
     panel, calendar = load_panel(config, factors)
     names = [f.name for f in factors]
     metrics, summaries, subsets = [], [], {}
@@ -28,11 +30,13 @@ def run(config, output: Path):
         if subset.empty:
             raise ValueError(f"No eligible observations in {split}")
         subsets[split] = subset
+        print(f"[mine] Evaluating {split} ({len(dates)} sessions)", file=sys.stderr, flush=True)
         daily = daily_metrics(subset, names, config.min_assets)
         daily["split"] = split
         metrics.append(daily)
         summaries.append(summarize(daily, split))
     summary = pd.concat(summaries, ignore_index=True)
+    print("[mine] Selecting on train only; writing artifacts", file=sys.stderr, flush=True)
     selected = select_factors(summaries[0], subsets["train"], config)
     selected_names = selected.factor.tolist()
     # No forward label included in the downstream feature artifact.
