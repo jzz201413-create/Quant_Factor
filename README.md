@@ -6,7 +6,7 @@ Qlib-based factor mining, evaluation and research artifact management. The facto
 
 This first implementation is based on the research workflow in [AShare_Multifactor_Research](https://github.com/jzz201413-create/AShare_Multifactor_Research/tree/2bd0e5b67e594250215a71e6601f6d05bd92fb19/experiment/alpha158_analysis/Factor_Analysis). It replaces a single experiment's hard-coded Windows paths with a reusable Linux/Python package. It does not modify the original repository.
 
-## Single-factor features (v0.2.0)
+## Single-factor features (v0.3.0)
 
 - Use Microsoft [Qlib](https://github.com/microsoft/qlib)'s public Alpha158 definitions, Qlib expression engine, local binary provider and daily IC/RankIC evaluator.
 - Deterministically mine additional momentum, reversal, volatility, relative volume and range candidates over configured windows (178 candidates by default: Alpha158 + 20). This is a transparent rule-based candidate search, not symbolic/AI-generated alpha discovery.
@@ -49,7 +49,7 @@ The run refuses to overwrite existing outputs. No label is used for feature calc
 
 See [Linux validation](docs/VALIDATION.md) for the tested integration scope.
 
-## Multi-factor modeling (v0.2.0)
+## Multi-factor modeling
 
 After reviewing `single_factor_report.csv`, use the frozen, train-selected factors to train and compare models on the same dataset. The modeling stage is deliberately separate from mining.
 
@@ -89,10 +89,19 @@ Results:
 
 Default CPU presets are research baselines, not claims of optimal hyperparameters. XGBoost uses the smaller CPU distribution on Linux x86-64. Native Qlib LightGBM uses a temporary local MLflow recorder. Optional Qlib deep learning models are not included in this release. Validation reporting is for exploration; repeated model tuning against one test period invalidates that period as a genuine holdout. No portfolio simulation or automated trading is performed.
 
+## Fundamental data and mixed factor studies (v0.3.0)
+
+Optional native Qlib PIT financial fields can be enabled in the study JSON using
+`fundamental_fields`. The local data pilot uses Quant_Data's format adapters,
+Qlib's official PIT converter, and MIT-licensed FinanceToolkit ratio modules.
+The same train-only evaluation and eight-model workflow works for fundamental
+and price/volume factors together. See [fundamental data integration](docs/FUNDAMENTALS.md)
+and [example configuration](configs/fundamental.example.json). No financial data is bundled.
+
 ## Research constraints
 
 - The instrument universe must be point-in-time accurate; a current constituent list does not correct survivorship bias. A named Qlib universe can preserve membership intervals if the provider is built that way. The Quant_Data exporter may supply a static list; treat it as such.
-- The provider's historical OHLCV and adjustments must be as-of appropriate. No fundamentals or point-in-time financial statement support yet.
+- The provider's historical OHLCV and adjustments must be as-of appropriate. Fundamental PIT support is available, but data with complete historical revision histories must be verified independently.
 - Daily cross-sectional rank correlations are diagnostic, not returns or evidence of tradability. Multiple testing, trading costs, turnover, execution, stability across regimes, and genuinely fresh out-of-sample validation are required before deployment.
 - The synthetic Qlib integration test verifies the workflow, not a profitable strategy. No live-data results are claimed.
 - For larger studies the initial implementation materializes a full factor panel; batch extraction, persistence, and more advanced factor mining are future work.

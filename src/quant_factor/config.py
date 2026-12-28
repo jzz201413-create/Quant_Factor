@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import json
+import re
 import pandas as pd
 
 
@@ -22,8 +23,13 @@ class RunConfig:
     alpha158: bool = True
     windows: tuple[int, ...] = (5, 10, 20, 60)
     kernels: int = 1
+    fundamental_fields: tuple[str, ...] = ()
 
     def __post_init__(self):
+        if (not isinstance(self.fundamental_fields,(list,tuple)) or
+                any(not isinstance(f,str) or not re.fullmatch(r"[a-z][a-z0-9_]*_[qa]", f) for f in self.fundamental_fields)
+                or len(self.fundamental_fields)!=len(set(self.fundamental_fields))):
+            raise ValueError("fundamental_fields must be unique Qlib PIT field names with _q/_a suffix")
         if self.region not in {"cn", "us"}:
             raise ValueError("region must be cn or us")
         if not self.data_version.strip():

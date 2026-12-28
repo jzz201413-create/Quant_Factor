@@ -17,7 +17,7 @@ def run(config, output: Path):
     output = Path(output).resolve()
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite run: {output}")
-    requested = build_catalog(config.alpha158, config.windows)
+    requested = build_catalog(config.alpha158, config.windows, config.fundamental_fields)
     factors, excluded = resolve_catalog(config.provider_uri, requested)
     panel, calendar = load_panel(config, factors)
     names = [f.name for f in factors]
@@ -70,6 +70,7 @@ def run(config, output: Path):
                     "created_at":datetime.now(timezone.utc).isoformat(), "label_expression":config.label_expression,
                     "selection_split":"train","label_offset":config.label_offset,"candidate_count":len(factors),
                     "requested_candidate_count":len(requested),"excluded_factors":excluded,
+                    "fundamental_candidate_count":sum(f.family=="fundamental" for f in factors),
                     "selected_count":len(selected),"rows":len(matrix),"checksums":checksums,
                     "data_version_note":"Caller-supplied immutable Quant_Data artifact identifier; not independently verified."}
         (target/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

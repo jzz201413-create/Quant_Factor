@@ -1,5 +1,6 @@
 """Deterministic candidate library using Qlib's public Alpha158 definitions."""
 from dataclasses import dataclass
+import re
 
 
 @dataclass(frozen=True)
@@ -9,7 +10,7 @@ class Factor:
     family: str
 
 
-def build_catalog(alpha158: bool = True, windows=(5, 10, 20, 60)) -> list[Factor]:
+def build_catalog(alpha158: bool = True, windows=(5, 10, 20, 60), fundamental_fields=()) -> list[Factor]:
     """Only construct backward-looking features; no user expression eval."""
     out = []
     if alpha158:
@@ -29,6 +30,10 @@ def build_catalog(alpha158: bool = True, windows=(5, 10, 20, 60)) -> list[Factor
             Factor(f"VOLUME_REL_{n}", f"$volume/(Mean($volume,{n})+1e-12)", "liquidity"),
             Factor(f"PRICE_RANGE_{n}", f"(Max($high,{n})-Min($low,{n}))/$close", "range"),
         ])
+    for field in fundamental_fields:
+        if not isinstance(field,str) or not re.fullmatch(r"[a-z][a-z0-9_]*_[qa]",field):
+            raise ValueError(f"Invalid PIT field name: {field!r}")
+        out.append(Factor(f"PIT_{field.upper()}", f"P($${field})", "fundamental"))
     if not out:
         raise ValueError("No factors requested")
     if len({x.name for x in out}) != len(out):

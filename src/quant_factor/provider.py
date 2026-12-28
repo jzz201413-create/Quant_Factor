@@ -21,10 +21,20 @@ def resolve_catalog(provider_uri, factors):
     common = set.intersection(*field_sets)
     if "close" not in common:
         raise ValueError("Every provider instrument must have close for forward labels")
+    pit_root=provider_uri/"financial"
+    # A field can be used if at least one market instrument has both native
+    # PIT files; absent observations remain NaN and are evaluated by coverage.
+    market_ids={d.name.lower() for d in root.iterdir() if d.is_dir()}
+    pit_available=set()
+    if pit_root.is_dir():
+        for d in pit_root.iterdir():
+            if d.is_dir() and d.name.lower() in market_ids:
+                pit_available.update(p.stem for p in d.glob("*.data") if p.with_suffix(".index").is_file())
     active, excluded = [], {}
     for factor in factors:
-        required = set(re.findall(r"\$([a-zA-Z_][a-zA-Z_0-9]*)", factor.expression))
-        missing = sorted(required - common)
+        required = set(re.findall(r"(?<!\$)\$(?!\$)([a-zA-Z_][a-zA-Z_0-9]*)", factor.expression))
+        required_pit = set(re.findall(r"\$\$([a-zA-Z_][a-zA-Z_0-9]*)",factor.expression))
+        missing = sorted(required-common)+["PIT:"+f for f in sorted(required_pit-pit_available)]
         if missing:
             excluded[factor.name] = missing
         else:

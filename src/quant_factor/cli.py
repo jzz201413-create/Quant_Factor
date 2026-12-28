@@ -14,6 +14,7 @@ def main():
     mining.add_argument("--output", type=Path, required=True)
     catalog = commands.add_parser("catalog", help="List Qlib and generated factor candidates")
     catalog.add_argument("--no-alpha158", action="store_true")
+    catalog.add_argument("--fundamental-fields", nargs="*", default=[], help="Native Qlib PIT field names, e.g. fund_roe_ttm_avg_q")
     modeling = commands.add_parser("model", help="Train and evaluate multi-factor models from an existing study")
     modeling.add_argument("--study", type=Path, required=True)
     modeling.add_argument("--output", type=Path, required=True)
@@ -27,7 +28,7 @@ def main():
     if args.command == "mine":
         result = run(load_config(args.config), args.output)
         print(json.dumps({"run_id": result["run_id"], "candidates": result["candidate_count"],
-                          "selected": result["selected_count"], "output": str(args.output)}, indent=2))
+                          "selected": result["selected_count"], "fundamental_candidates":result["fundamental_candidate_count"], "output": str(args.output)}, indent=2))
     elif args.command == "model":
         from .models import DEFAULT_MODELS
         from .model_pipeline import run_models
@@ -40,7 +41,7 @@ def main():
         from .models import MODEL_SPECS
         print(json.dumps([spec.__dict__ for spec in MODEL_SPECS],indent=2))
     else:
-        print(json.dumps([f.__dict__ for f in build_catalog(not args.no_alpha158)], indent=2))
+        print(json.dumps([f.__dict__ for f in build_catalog(not args.no_alpha158, fundamental_fields=args.fundamental_fields)], indent=2))
 
 
 if __name__ == "__main__":

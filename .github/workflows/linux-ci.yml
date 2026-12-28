@@ -1,5 +1,7 @@
 name: Linux factor research
 on: [push, pull_request]
+env:
+  MLFLOW_DISABLE_TELEMETRY: 'true'
 jobs:
   test:
     runs-on: ubuntu-latest

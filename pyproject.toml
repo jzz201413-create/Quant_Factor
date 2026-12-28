@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quant-factor"
-version = "0.2.0"
+version = "0.3.0"
 description = "Reproducible Qlib-based factor mining and evaluation"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -27,6 +27,9 @@ quant-factor = "quant_factor.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"quant_factor._vendor.financetoolkit" = ["LICENSE.txt", "UPSTREAM_COMMIT"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
