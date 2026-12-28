@@ -1,2 +1,67 @@
 # Quant_Factor
-Qlib-based factor research, mining, evaluation and management for quantitative investment workflows.
+
+Qlib-based factor mining, evaluation and research artifact management. The factor layer of a modular quant research stack:
+
+**Quant_Data → Quant_Factor → Quant_Strategy**
+
+This first implementation is based on the research workflow in [AShare_Multifactor_Research](https://github.com/jzz201413-create/AShare_Multifactor_Research/tree/2bd0e5b67e594250215a71e6601f6d05bd92fb19/experiment/alpha158_analysis/Factor_Analysis). It replaces a single experiment's hard-coded Windows paths with a reusable Linux/Python package. It does not modify the original repository.
+
+## Features (v0.1.0)
+
+- Use Microsoft [Qlib](https://github.com/microsoft/qlib)'s public Alpha158 definitions, Qlib expression engine, local binary provider and daily IC/RankIC evaluator.
+- Deterministically mine additional momentum, reversal, volatility, relative volume and range candidates over configured windows (178 candidates by default: Alpha158 + 20). This is a transparent rule-based candidate search, not symbolic/AI-generated alpha discovery.
+- Compute Pearson IC, Spearman RankIC, ICIR and RankICIR (unannualized), positive IC and RankIC frequency, pairwise valid counts, coverage.
+- Chronological train/validation/test splits; labels use next-session entry by default, matching the original project's close-to-close expression. Purge each split's final sessions if the forward label crosses its boundary.
+- Select factors by absolute training RankIC and train-only coverage/days, remove redundant rank exposures, and freeze direction and selection before reporting validation/test results.
+- Write machine-readable artifacts and checksums; provide a label-free Parquet feature contract for downstream strategy models.
+
+## Linux quick start
+
+Requires Python 3.12 and a local Qlib provider, including `$open`, `$high`, `$low`, `$close`, `$volume` for OHLCV factors. Full Alpha158 additionally requires `$vwap`. Quant_Data's current native converter does not export VWAP, so the engine automatically excludes VWAP0 (177 usable candidates with otherwise complete data); it does not fabricate VWAP. Candidates referencing fields not present across all local provider instruments are explicitly recorded as unavailable. Use adjusted prices/volume consistently.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+pytest -q
+quant-factor catalog
+cp configs/example.json config.local.json
+# Edit provider_uri, data_version, universe and dates
+quant-factor mine --config config.local.json --output runs/first-study
+```
+
+Alternatively, use `configs/quant_data.example.json` to read the `qlib_parameters.json` emitted by Quant_Data. Six-digit Quant_Data instrument identifiers are mapped to the exchange-prefixed IDs used by its Qlib converter. The explicit JSON settings override imported settings. Use an immutable Quant_Data artifact identifier for `data_version`. Relative provider paths are resolved against the study config's directory; move or override old Windows paths for Linux. Neither live market data nor credentials are bundled.
+
+## Outputs
+
+| File | Contract |
+|---|---|
+| catalog.csv | name, Qlib expression, family, availability, missing fields |
+| daily_metrics.parquet | split, date, factor, Pearson IC, RankIC, valid count and coverage denominator |
+| summary.csv | split-level evaluation of all candidates |
+| single_factor_report.csv | side-by-side train/validation/test IC, RankIC, ICIR, coverage, sorted only by training absolute RankIC |
+| selected.csv | train-only selection and frozen direction |
+| factors.parquet | sorted unique (datetime, instrument) index; selected factor columns oriented by training sign; no forward label |
+| labels_research_only.parquet | separately stored forward returns on purged evaluation dates, split label |
+| manifest.json | parameters, candidate expressions, software versions, data artifact ID, output checksums |
+
+The run refuses to overwrite existing outputs. No label is used for feature calculation. Training selection is independent of validation/test returns; do not choose a new factor set based on the holdout report. The feature matrix covers the entire configured period, including training, and downstream users must preserve the chronological split rather than randomly sampling rows.
+
+See [Linux validation](docs/VALIDATION.md) for the tested integration scope.
+
+## Research constraints
+
+- The instrument universe must be point-in-time accurate; a current constituent list does not correct survivorship bias. A named Qlib universe can preserve membership intervals if the provider is built that way. The Quant_Data exporter may supply a static list; treat it as such.
+- The provider's historical OHLCV and adjustments must be as-of appropriate. No fundamentals or point-in-time financial statement support yet.
+- Daily cross-sectional rank correlations are diagnostic, not returns or evidence of tradability. Multiple testing, trading costs, turnover, execution, stability across regimes, and genuinely fresh out-of-sample validation are required before deployment.
+- The synthetic Qlib integration test verifies the workflow, not a profitable strategy. No live-data results are claimed.
+- For larger studies the initial implementation materializes a full factor panel; batch extraction, persistence, and more advanced factor mining are future work.
+
+## Roadmap
+
+1. Point-in-time universe, data and artifact contracts.
+2. More factor families; trained-only robustness checks, regime stability, multiple-testing controls, factor registry.
+3. Batch / incremental factor computation and DuckDB metadata.
+4. Only after single-factor research, train multi-factor prediction models (Ridge, ElasticNet, LightGBM, etc.) and validate their incremental out-of-sample value. Hand versioned factors or forecasts to Quant_Strategy for portfolio and transaction-cost-aware backtests.
+
+This is research software, not financial advice.
