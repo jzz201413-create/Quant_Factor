@@ -14,11 +14,31 @@ def main():
     mining.add_argument("--output", type=Path, required=True)
     catalog = commands.add_parser("catalog", help="List Qlib and generated factor candidates")
     catalog.add_argument("--no-alpha158", action="store_true")
+    modeling = commands.add_parser("model", help="Train and evaluate multi-factor models from an existing study")
+    modeling.add_argument("--study", type=Path, required=True)
+    modeling.add_argument("--output", type=Path, required=True)
+    modeling.add_argument("--models", help="Comma-separated model names; default: all")
+    modeling.add_argument("--seed", type=int, default=42)
+    modeling.add_argument("--threads", type=int, default=1)
+    modeling.add_argument("--min-assets", type=int, default=5)
+    modeling.add_argument("--params", type=Path, help="Optional JSON model parameter overrides")
+    commands.add_parser("models", help="List available models and implementations")
     args = parser.parse_args()
     if args.command == "mine":
         result = run(load_config(args.config), args.output)
         print(json.dumps({"run_id": result["run_id"], "candidates": result["candidate_count"],
                           "selected": result["selected_count"], "output": str(args.output)}, indent=2))
+    elif args.command == "model":
+        from .models import DEFAULT_MODELS
+        from .model_pipeline import run_models
+        names = tuple(n.strip() for n in args.models.split(",")) if args.models else DEFAULT_MODELS
+        overrides = json.loads(args.params.read_text(encoding="utf-8")) if args.params else {}
+        result = run_models(args.study, args.output, names, args.seed, args.threads, args.min_assets, overrides)
+        print(json.dumps({"run_id":result["run_id"],"models":result["model_count"],
+                          "features":result["feature_count"],"output":str(args.output)},indent=2))
+    elif args.command == "models":
+        from .models import MODEL_SPECS
+        print(json.dumps([spec.__dict__ for spec in MODEL_SPECS],indent=2))
     else:
         print(json.dumps([f.__dict__ for f in build_catalog(not args.no_alpha158)], indent=2))
 

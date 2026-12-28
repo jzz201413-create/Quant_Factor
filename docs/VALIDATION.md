@@ -15,3 +15,10 @@ source .venv/bin/activate
 pip install -e '.[dev]'
 pytest -q
 ```
+
+## Multi-factor extension (v0.2.0) — 2026-12-28
+
+- Native Qlib LinearModel (OLS, Ridge, Lasso, NNLS), LGBModel and XGBModel, plus Qlib adapters for sklearn ElasticNet and RandomForestRegressor.
+- Eight-model CPU run completed on the upstream synthetic Quant_Data/Qlib factor artifact: five train-selected factors, validation early stopping for boosting, model metrics and label-free held-out predictions. A synthetic test changes every test label and verifies that predictions from Ridge, Random Forest and XGBoost remain identical.
+- Test coverage additionally checks train-only preprocessing, manifest checksum validation, model parameter allowlists, all eight model artifacts, reload prediction parity, and unlabeled test-tail predictions. Constant inputs now produce undefined (NaN) IC rather than floating-point correlation noise.
+- The real-market data and financial performance remain unverified. Synthetic scores are not financially meaningful.

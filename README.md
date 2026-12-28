@@ -6,7 +6,7 @@ Qlib-based factor mining, evaluation and research artifact management. The facto
 
 This first implementation is based on the research workflow in [AShare_Multifactor_Research](https://github.com/jzz201413-create/AShare_Multifactor_Research/tree/2bd0e5b67e594250215a71e6601f6d05bd92fb19/experiment/alpha158_analysis/Factor_Analysis). It replaces a single experiment's hard-coded Windows paths with a reusable Linux/Python package. It does not modify the original repository.
 
-## Features (v0.1.0)
+## Single-factor features (v0.2.0)
 
 - Use Microsoft [Qlib](https://github.com/microsoft/qlib)'s public Alpha158 definitions, Qlib expression engine, local binary provider and daily IC/RankIC evaluator.
 - Deterministically mine additional momentum, reversal, volatility, relative volume and range candidates over configured windows (178 candidates by default: Alpha158 + 20). This is a transparent rule-based candidate search, not symbolic/AI-generated alpha discovery.
@@ -49,6 +49,46 @@ The run refuses to overwrite existing outputs. No label is used for feature calc
 
 See [Linux validation](docs/VALIDATION.md) for the tested integration scope.
 
+## Multi-factor modeling (v0.2.0)
+
+After reviewing `single_factor_report.csv`, use the frozen, train-selected factors to train and compare models on the same dataset. The modeling stage is deliberately separate from mining.
+
+| Model | Family | Implementation |
+|---|---|---|
+| OLS, Ridge, Lasso, NNLS | Linear | Qlib `LinearModel` |
+| ElasticNet | Regularized linear | sklearn estimator through Qlib Model adapter |
+| Random Forest | Nonlinear tree ensemble | sklearn estimator through Qlib Model adapter |
+| LightGBM | Gradient boosting | Qlib `LGBModel` |
+| XGBoost | Gradient boosting | Qlib `XGBModel` fit, with best-validation-iteration prediction |
+
+```bash
+quant-factor models
+quant-factor model --study runs/first-study --output runs/first-models --threads 4
+# Or only a subset:
+quant-factor model --study runs/first-study --output runs/ridge-rf --models ridge,random_forest
+# Adjust allowlisted model hyperparameters:
+quant-factor model --study runs/first-study --output runs/tuned --params configs/model_params.example.json
+```
+
+The second command verifies upstream checksums and uses Qlib's public `DataHandlerLP` and `DatasetH`. Training-only median filling and standardization are frozen for every model; completely missing or constant training factors are dropped. The fit dataset does not contain test rows at all. LightGBM and XGBoost may use validation labels only for early stopping and score using the best iteration. No validation/test data is added to training. Predict all usable features in each split, including test-tail dates lacking forward labels; score metrics only where a purged label is observed.
+
+Results:
+
+| Model output | Content |
+|---|---|
+| model_comparison.csv | side-by-side split IC/RankIC, ICIR/RankICIR, RMSE/MAE/R², coverage |
+| model_metrics.csv | model/split summary with sample counts |
+| daily_model_metrics.parquet | daily IC/RankIC and valid counts |
+| predictions.parquet | label-free date/instrument predictions from all models |
+| test_predictions.parquet | label-free test-only prediction matrix for Quant_Strategy |
+| feature_importance.csv | signed linear coefficients or tree gain/impurity importance (not directly comparable across types) |
+| preprocessing.json | train-only transformation parameters |
+| models/*.joblib | fitted model objects; load only from a trusted run |
+| learning_curves.json | LightGBM/XGBoost train and validation loss |
+| manifest.json | model parameters, versions, upstream run ID and file checksums |
+
+Default CPU presets are research baselines, not claims of optimal hyperparameters. XGBoost uses the smaller CPU distribution on Linux x86-64. Native Qlib LightGBM uses a temporary local MLflow recorder. Optional Qlib deep learning models are not included in this release. Validation reporting is for exploration; repeated model tuning against one test period invalidates that period as a genuine holdout. No portfolio simulation or automated trading is performed.
+
 ## Research constraints
 
 - The instrument universe must be point-in-time accurate; a current constituent list does not correct survivorship bias. A named Qlib universe can preserve membership intervals if the provider is built that way. The Quant_Data exporter may supply a static list; treat it as such.
@@ -62,6 +102,6 @@ See [Linux validation](docs/VALIDATION.md) for the tested integration scope.
 1. Point-in-time universe, data and artifact contracts.
 2. More factor families; trained-only robustness checks, regime stability, multiple-testing controls, factor registry.
 3. Batch / incremental factor computation and DuckDB metadata.
-4. Only after single-factor research, train multi-factor prediction models (Ridge, ElasticNet, LightGBM, etc.) and validate their incremental out-of-sample value. Hand versioned factors or forecasts to Quant_Strategy for portfolio and transaction-cost-aware backtests.
+4. Validate multi-factor models against fresh data, equal-weight baselines and walk-forward evaluation; hand versioned predictions to Quant_Strategy for portfolio and transaction-cost-aware backtests.
 
 This is research software, not financial advice.

@@ -24,7 +24,12 @@ def daily_metrics(panel, factor_names, min_assets):
         size = frame["label"].notna().groupby(level="datetime").sum()
         valid = frame.dropna()
         n = valid.groupby(level="datetime").size().reindex(size.index, fill_value=0)
-        good = n[n >= min_assets].index
+        # Qlib/Pandas may return tiny floating point correlations for constant arrays.
+        # Their correlations are undefined; explicitly filter zero-variation dates.
+        variation = valid.groupby(level="datetime").nunique()
+        good = n[n >= min_assets].index.intersection(
+            variation[(variation[name] > 1) & (variation["label"] > 1)].index)
+
         valid = valid.loc[valid.index.get_level_values("datetime").isin(good)]
         if valid.empty:
             ic = ric = pd.Series(dtype=float)
