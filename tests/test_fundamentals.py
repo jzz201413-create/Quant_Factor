@@ -31,6 +31,46 @@ def test_statement_dates_and_quarantine(tmp_path):
     assert ratio.value==.4 and ratio.date=="2023-05-03"
 
 
+
+@pytest.mark.parametrize("retrieved", [None, "", "not-a-time", "2024-01-01", "2024-01-01T12:00:00", 0, {}])
+def test_missing_retrieval_provenance_quarantines_bundle(tmp_path, retrieved):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    row = {"SECURITY_CODE": "600519", "REPORT_DATE": "2023-03-31",
+           "NOTICE_DATE": "2023-04-15", "UPDATE_DATE": "2023-05-02",
+           "CURRENCY": "CNY", "TOTAL_ASSETS": 50, "TOTAL_LIABILITIES": 20}
+    good = {"symbol": "SH600519", "table": "balance",
+            "retrieved_at": "2024-01-01T00:00:00+00:00", "rows": [row]}
+    bad = {**good, "retrieved_at": retrieved, "rows": [{**row, "TOTAL_ASSETS": 999}]}
+    (raw / "good.json").write_text(json.dumps(good))
+    (raw / "bad.json").write_text(json.dumps(bad))
+    missing = dict(good)
+    missing.pop("retrieved_at")
+    (raw / "missing.json").write_text(json.dumps(missing))
+    frame, rejected, duplicates = extract(tmp_path)
+    assert len(frame) == 1 and duplicates == 0
+    assert [r["reason"] for r in rejected] == ["missing_or_invalid_retrieval_timestamp"] * 2
+    assert make_events(frame).loc[lambda x: x.field == "fund_debt_assets", "value"].iloc[0] == .4
+    (raw / "good.json").unlink()
+    with pytest.raises(RuntimeError, match="No validated financial records"):
+        extract(tmp_path)
+
+
+def test_retrieval_uses_shanghai_calendar_date(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    row = {"SECURITY_CODE": "600519", "REPORT_DATE": "2023-03-31",
+           "NOTICE_DATE": "2023-04-15", "UPDATE_DATE": "2023-05-02",
+           "CURRENCY": "CNY", "TOTAL_ASSETS": 50, "TOTAL_LIABILITIES": 20}
+    doc = {"symbol": "SH600519", "table": "balance",
+           "retrieved_at": "2023-05-01T16:30:00+00:00",
+           "rows": [row, {**row, "UPDATE_DATE": "2023-05-03"}]}
+    (raw / "balance.json").write_text(json.dumps(doc))
+    frame, rejected, duplicates = extract(tmp_path)
+    assert len(frame) == 1 and duplicates == 0
+    assert frame.available_date.iloc[0] == pd.Timestamp("2023-05-03")
+    assert rejected[0]["reason"] == "date_after_retrieval"
+
 def test_ttm_ratio_uses_latest_input_availability():
     rows=[]
     def row(statement,period,date,**values):

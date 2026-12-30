@@ -33,6 +33,18 @@ def extract(root):
     records=[]; quarantine=[]
     for path in sorted((root/"raw").glob("*.json")):
         doc=json.loads(path.read_text(encoding="utf-8"))
+        # The collection contract records an offset-aware retrieval timestamp.
+        # Unknown or timezone-naive provenance must not abort the rest of the
+        # batch or be treated as evidence of historical availability.
+        retrieval_date = pd.NaT
+        raw_retrieval = doc.get("retrieved_at")
+        if isinstance(raw_retrieval, str):
+            try:
+                retrieved = pd.Timestamp(raw_retrieval)
+                if pd.notna(retrieved) and retrieved.tzinfo is not None:
+                    retrieval_date = retrieved.tz_convert("Asia/Shanghai").normalize().tz_localize(None)
+            except (ValueError, TypeError, OverflowError):
+                pass
         for row in doc["rows"]:
             period,notice,update=(ts(row.get(k)) for k in ("REPORT_DATE","NOTICE_DATE","UPDATE_DATE"))
             reason=None
@@ -46,7 +58,9 @@ def extract(root):
                 reason="instrument_mismatch"
             elif row.get("CURRENCY")!="CNY":
                 reason="missing_or_non_CNY_currency"
-            elif max(notice,update) > pd.Timestamp(doc["retrieved_at"]).tz_convert("Asia/Shanghai").normalize().tz_localize(None):
+            elif pd.isna(retrieval_date):
+                reason="missing_or_invalid_retrieval_timestamp"
+            elif max(notice,update) > retrieval_date:
                 reason="date_after_retrieval"
             if reason:
                 quarantine.append({"symbol":doc["symbol"],"table":doc["table"],"report":str(period),"reason":reason})

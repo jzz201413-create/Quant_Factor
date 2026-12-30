@@ -52,7 +52,7 @@ not a complete PIT archive. To avoid backdating a revised value to the
 initial filing, the converter uses the later of actual notice/update date
 plus one calendar day; a derived feature is dated only when all inputs
 are available. This is conservative but is not proof of historical
-availability. Rows missing either date or valid currency are quarantined.
+availability. Rows missing either date or valid currency are quarantined. Bundles with missing, invalid, or timezone-naive retrieval timestamps are also quarantined rather than assigning a fabricated availability date.
 For publication-quality research, obtain the original reports and all
 amendments, historical universe membership and market capitalization.
 The pilot is not a tradable strategy.
